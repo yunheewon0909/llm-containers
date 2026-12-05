@@ -190,6 +190,10 @@ Hermes:
 http://searxng:8080
 ```
 
+SearXNG 2026.12.4 requires `general.contact_url`; without it the Wikipedia,
+Wikidata, and OpenStreetMap engines are not registered. See
+[SearXNG contact URL](searxng/README.md#contact-url).
+
 ## Crawl4AI and Search → Fetch
 
 Crawl4AI runs the official `unclecode/crawl4ai:0.9.4` ARM64-compatible image.
@@ -227,12 +231,30 @@ For Open WebUI and Crawl4AI, run inside the respective service directory:
 docker compose pull && docker compose up -d
 ```
 
-For SearXNG and Hermes, which use local custom images:
+For Hermes, which uses a local custom image:
 
 ```bash
 docker compose build --pull
 docker compose up -d
 ```
+
+For SearXNG, which also uses a local custom image:
+
+```bash
+docker compose build --pull
+docker compose up -d --force-recreate --renew-anon-volumes
+```
+
+A plain `up -d` keeps SearXNG's old `settings.yml` in an anonymous volume. See
+[SearXNG settings changes](searxng/README.md#settings-changes).
+
+After an update, check `docker logs <container>` for engines or services that
+failed to start or register.
+
+Open WebUI migrates its database to a new schema on startup, so going back to
+an older image may not work. Before skipping several versions, back up the
+`open-webui-data` volume. On 2026-12-05, Open WebUI went from 0.11.0 to 0.13.5
+and the migration finished without errors.
 
 ## Network
 
