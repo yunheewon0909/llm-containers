@@ -19,6 +19,7 @@ for this decision are documented in the
 | Hermes virtual desktop | `vnc://localhost:5901` |
 | SearXNG | `http://localhost:8888` |
 | Crawl4AI | `http://localhost:11235` |
+| [OpenClaw](openclaw/README.md) | `http://localhost:18790` |
 
 Open WebUI, Hermes, and SearXNG store persistent runtime data in Docker named
 volumes. Crawl4AI uses temporary filesystems for caches, jobs, and artifacts;
@@ -34,6 +35,7 @@ LM Studio (macOS)
 Docker ├── Open WebUI
        ├── Hermes
        ├── SearXNG (search)
+       ├── OpenClaw (behind its own gate, openclaw-edge)
        └── Crawl4AI (page extraction)
                 │
                 └── Internet
@@ -271,6 +273,7 @@ open-webui
 hermes
 searxng
 crawl4ai
+openclaw-edge
 ```
 
 Hermes is listed as a configured service; it is currently paused as noted above.

@@ -1,0 +1,122 @@
+name: openclaw
+
+x-image: &image ghcr.io/openclaw/openclaw:2026.12.24@sha256:64a7b4e0aea60590a18c7c9d4361985adada95776f295b78c30b3cb457f55017
+
+services:
+  # The agent. It sits on an internal network only: no direct route to the
+  # internet, the LAN, the Mac, or other containers. Everything goes through edge.
+  openclaw:
+    image: *image
+    container_name: openclaw
+    hostname: openclaw
+    restart: unless-stopped
+    init: true
+    # Starts with no settings at all. You choose everything during onboarding.
+    command: ["node", "dist/index.js", "gateway", "--allow-unconfigured", "--bind", "lan", "--port", "18789"]
+    environment:
+      HOME: /home/node
+      OPENCLAW_HOME: /home/node
+      OPENCLAW_STATE_DIR: /home/node/.openclaw
+      OPENCLAW_CONFIG_PATH: /home/node/.openclaw/openclaw.json
+      OPENCLAW_GATEWAY_PORT: "18789"
+      OPENCLAW_CONTAINER_PUBLISHED_GATEWAY_PORT: ${OPENCLAW_PORT:-18790}
+      OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN:?Run scripts/setup.sh first}
+      OPENCLAW_DISABLE_BONJOUR: "1"
+      OPENCLAW_NO_AUTO_UPDATE: "1"
+      CLAWHUB_DISABLE_TELEMETRY: "1"
+      # OpenClaw's own traffic, then the commands the agent runs.
+      OPENCLAW_PROXY_URL: http://edge:3128
+      HTTP_PROXY: http://edge:3128
+      HTTPS_PROXY: http://edge:3128
+      NO_PROXY: 127.0.0.1,localhost
+      TZ: ${TZ:-Asia/Seoul}
+    volumes:
+      - openclaw-data:/home/node/.openclaw
+      # Same path on both sides, so a file name means the same thing to the
+      # agent and to the Craft apps on the Mac.
+      - ${OPENCLAW_SHARED_DIR:?Run scripts/setup.sh first}:${OPENCLAW_SHARED_DIR}
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits:
+          memory: 3G
+          pids: 512
+    healthcheck:
+      test: ["CMD", "node", "dist/docker-healthcheck.js"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    depends_on: [edge]
+    networks: [internal]
+
+  # Offers edge's services to the agent on 127.0.0.1. See edge/loopback.mjs.
+  loopback:
+    image: *image
+    container_name: openclaw-loopback
+    restart: unless-stopped
+    init: true
+    network_mode: service:openclaw
+    entrypoint: ["node", "/edge/loopback.mjs"]
+    command: []
+    volumes:
+      - ./edge:/edge:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          pids: 64
+    healthcheck:
+      disable: true
+    depends_on:
+      openclaw:
+        condition: service_started
+        restart: true
+
+  # The only door. Holds the Craft bridge token, and the LM Studio token if it
+  # is set in .env, so the agent never sees them.
+  edge:
+    image: *image
+    container_name: openclaw-edge
+    restart: unless-stopped
+    init: true
+    entrypoint: ["node", "/edge/edge.mjs"]
+    command: []
+    environment:
+      LM_API_TOKEN: ${LM_API_TOKEN:-}
+      LM_PORT: ${LM_PORT:-1234}
+      CRAFT_BRIDGE_TOKEN: ${CRAFT_BRIDGE_TOKEN:?Run scripts/setup.sh first}
+    volumes:
+      - ./edge:/edge:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          pids: 128
+    healthcheck:
+      disable: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${OPENCLAW_PORT:-18790}:18789"
+    networks: [internal, local-ai-network]
+
+volumes:
+  # Everything OpenClaw remembers. "docker compose down -v" deletes it, which
+  # is how to go back to a blank OpenClaw.
+  openclaw-data:
+    name: openclaw-data
+
+networks:
+  internal:
+    name: openclaw-internal
+    internal: true
+  local-ai-network:
+    external: true

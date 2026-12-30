@@ -1,0 +1,13 @@
+{
+  "wordcraft": ["mcp", "--headless", "--automation-read-root", "{SHARED}", "--automation-write-root", "{SHARED}"],
+  "deckcraft": ["mcp", "--headless", "--automation-read-root", "{SHARED}", "--automation-write-root", "{SHARED}"],
+  "pdfcraft": ["mcp", "--automation-read-root", "{SHARED}", "--automation-write-root", "{SHARED}"],
+  "designcraft": ["mcp", "--headless", "--automation-read-root", "{SHARED}", "--automation-write-root", "{SHARED}"],
+  "figcraft": ["mcp", "--headless", "--automation-read-root", "{SHARED}", "--automation-write-root", "{SHARED}"],
+  "effectcraft": ["mcp", "--headless", "--automation-read-root", "{SHARED}", "--automation-write-root", "{SHARED}"],
+  "photocraft": ["mcp", "--headless", "--automation-read-root", "{SHARED}", "--automation-write-root", "{SHARED}"],
+  "vectorcraft": ["mcp", "--headless", "--automation-read-root", "{SHARED}", "--automation-write-root", "{SHARED}"],
+  "cadcraft": ["mcp", "--headless", "--automation-read-root", "{SHARED}", "--automation-write-root", "{SHARED}"],
+  "soundcraft": ["mcp", "--automation-read-root", "{SHARED}", "--automation-write-root", "{SHARED}"],
+  "solidcraft": ["mcp", "--headless", "--require-allow-path", "--allow-path", "{SHARED}"]
+}
