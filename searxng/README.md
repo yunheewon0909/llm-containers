@@ -5,20 +5,19 @@ Private search backend for Open WebUI and Hermes.
 ## Requirements
 
 - Docker Desktop
-- `local-ai-network`
+- The [gateway](../gateway/README.md)
 
 ## Initial Setup
 
-Create the shared network if it does not already exist:
+Create the secret key once:
 
 ```bash
-docker network create local-ai-network
+test -f .env || (umask 077; echo "SEARXNG_SECRET=$(openssl rand -hex 32)" > .env)
 ```
 
-Build and start:
+Start:
 
 ```bash
-docker compose build --pull
 docker compose up -d
 ```
 
@@ -49,55 +48,20 @@ docker compose down
 ## Update
 
 ```bash
-docker compose build --pull
-docker compose up -d --force-recreate --renew-anon-volumes
+docker compose pull && docker compose up -d
 ```
-
-A plain `docker compose up -d` keeps the old settings. See
-[Settings Changes](#settings-changes).
 
 ## Settings Changes
 
-`Dockerfile` copies `settings.yml` into the image, so a settings change needs a
-rebuild.
-
-The base image declares `/etc/searxng` as a volume. Docker keeps that anonymous
-volume when it recreates the container, so the old `settings.yml` stays in use
-after a plain `docker compose up -d`. On 2026-12-05 this hid the
-`contact_url` change below. Recreate the container with a fresh anonymous
-volume:
+Edit `config/settings.yml`, then:
 
 ```bash
-docker compose build --pull
-docker compose up -d --force-recreate --renew-anon-volumes
+docker compose restart
 ```
 
-This does not touch the `searxng-cache` named volume. Check the active file:
-
-```bash
-docker exec searxng cat /etc/searxng/settings.yml
-```
-
-The `Dockerfile` generates `secret_key` at build time, so this also switches
-the container to the new build's `secret_key`.
-
-The old anonymous volume is left behind, attached to no container. On
-2026-12-05 the leftover volume held only the old `settings.yml`; it was
-removed after checking that no container used it.
-
-List leftover volumes:
-
-```bash
-docker volume ls -f dangling=true
-```
-
-This list also includes volumes from other projects (on 2026-12-05 it showed
-two). Do not remove them all with `prune`. Check each one with
-`docker volume inspect <name>`, then remove it by name:
-
-```bash
-docker volume rm <name>
-```
+The container reads this folder but cannot change it. It runs as the image's
+own `searxng` user with no root rights, and only `/tmp` and the cache volume are
+writable. The secret key is in `.env`, not in `settings.yml`.
 
 ## Contact URL
 
@@ -132,6 +96,9 @@ These messages can be left alone on this install:
   service is published only on `127.0.0.1`. The official docs do not say these
   two can be ignored; this is a judgment from the code and docs context.
 
+- `radio browser: engine INIT failed`: this engine looks up names itself, which
+  does not work behind the gateway. All searches go through the gateway.
+
 After an update, check that no other engine failed to register:
 
 ```bash
@@ -152,6 +119,12 @@ docker logs searxng 2>&1 | grep -E 'ERROR|WARNING'
 - `q=Seoul&engines=openstreetmap`: 1 result from `openstreetmap`. With
   `categories=map`, 10 results, 9 of them from `photon` only.
 
+## Verification 2026-12-30
+
+SearXNG `2026.12.29+66aa12c6f` with the reduced rights: a general search
+returned 25 results, `wikipedia` 1 infobox, and `github` 30 results. Only the
+expected log messages above appeared.
+
 ## Persistent Data
 
 SearXNG runtime data is stored in the Docker named volume:
@@ -168,7 +141,7 @@ docker volume inspect searxng-cache
 
 ## Network and Local Access
 
-SearXNG is published only on the host loopback interface:
+The [gateway](../gateway/README.md) publishes SearXNG only on this Mac:
 
 ```text
 http://localhost:8888
@@ -196,7 +169,7 @@ docker exec hermes curl -s \
 
 ## Remote Access with Tailscale
 
-Keep SearXNG bound to localhost and expose it privately to the tailnet with:
+Expose SearXNG privately to the tailnet with:
 
 ```bash
 /Applications/Tailscale.app/Contents/MacOS/Tailscale \
@@ -209,7 +182,7 @@ Check the assigned URL:
 /Applications/Tailscale.app/Contents/MacOS/Tailscale serve status
 ```
 
-For the complete port matrix, including Hermes Dashboard and VNC, see the
+For the other services, see the
 [repository Tailscale instructions](../README.md#remote-access-with-tailscale).
 
 ## Open WebUI
@@ -235,13 +208,7 @@ http://searxng:8080
 ```bash
 docker compose down
 docker volume rm searxng-cache
-docker compose build --pull
-docker compose up -d --force-recreate --renew-anon-volumes
+docker compose up -d
 ```
-
-Removing `searxng-cache` does not remove the anonymous `/etc/searxng` volume
-that holds `settings.yml`. The recreate command above attaches a fresh
-anonymous volume. The old one is left behind; see
-[Settings Changes](#settings-changes).
 
 Do not use `docker compose down -v` for normal shutdowns or updates.

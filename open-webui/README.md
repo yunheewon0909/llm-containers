@@ -5,6 +5,7 @@
 - Docker Desktop
 - LM Studio
 - LM Studio API server running on port `1234`
+- The [gateway](../gateway/README.md)
 
 ## Start
 
@@ -30,15 +31,14 @@ If LM Studio authentication is enabled, enter the API token in Open WebUI.
 
 ## Remote Access with Tailscale
 
-Keep Open WebUI bound to localhost in `compose.yaml`:
+The [gateway](../gateway/README.md) publishes Open WebUI only on this Mac.
 
-```yaml
-ports:
-  - "127.0.0.1:3000:8080"
+Open WebUI uses HTTPS port `10000`, while its local Docker port remains `3000`.
+Put the address in `.env`, or the browser on the other device is refused:
+
+```text
+OPEN_WEBUI_REMOTE_ORIGIN=https://<mac-magicdns-name>:10000
 ```
-
-On this host, OpenClaw manages the default HTTPS port `443`. Open WebUI uses
-HTTPS port `10000`, while its local Docker port remains `3000`.
 
 If Tailscale is installed as a macOS app:
 
@@ -55,22 +55,24 @@ Check the assigned URL:
 From another device connected to the same tailnet, open
 `https://<mac-magicdns-name>:10000/` using the MagicDNS name shown above.
 
-For the complete port matrix, including Hermes Dashboard and VNC, see the
+For the other services, see the
 [repository Tailscale instructions](../README.md#remote-access-with-tailscale).
 
-## Shared Docker Network
+## Sandbox
 
-The following Docker network must exist:
+- Tools, Functions, and external tool servers are off (`ENABLE_PLUGINS`),
+  because they run Python inside this container and a chat model can write
+  them. Chat, web search, and documents still work.
+- The container has no extra root rights, 3 GiB of memory, and no Mac folder.
+- Only the addresses in `CORS_ALLOW_ORIGIN` may use the API from a browser.
 
-```bash
-docker network create local-ai-network
-```
+## Network
 
-Open WebUI, Hermes, and SearXNG use the same network:
-
-```text
-local-ai-network
-```
+Open WebUI has no way out of its own. The [gateway](../gateway/README.md) passes
+public websites and LM Studio, and refuses the rest of the Mac and the home
+network. `ENABLE_LOCAL_WEB_FETCH` is on because only the gateway can look up
+website names; the gateway refuses private addresses instead. Pages of the
+other containers can be attached to a chat.
 
 ## Web Search with SearXNG
 
@@ -115,9 +117,20 @@ docker compose down
 
 ## Update
 
+An update can change the database so that the old version no longer opens it.
+Back up first (about 5 GB of data; `backups/` is ignored by Git):
+
+```bash
+mkdir -p backups && chmod 700 backups
+docker compose stop
+docker run --rm --network none --user 0 --entrypoint tar -v open-webui-data:/data:ro ghcr.io/open-webui/open-webui:latest cz -C /data . > "backups/openwebui-$(date +%F).tar.gz"
+```
+
 ```bash
 docker compose pull && docker compose up -d
 ```
+
+The backup holds conversations and keys. Keep it private.
 
 ## Persistent Data
 

@@ -2,19 +2,20 @@ name: crawl4ai
 
 services:
   crawl4ai:
-    image: unclecode/crawl4ai:0.9.4
+    image: unclecode/crawl4ai:latest
     container_name: crawl4ai
     restart: unless-stopped
 
-    ports:
-      - "127.0.0.1:11235:11235"
-
     environment:
       CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:?Set CRAWL4AI_API_TOKEN in .env before starting Crawl4AI}
+      # Pages are fetched through the gate, see ../gateway/README.md.
+      HTTP_PROXY: http://squid:3128
+      HTTPS_PROXY: http://squid:3128
+      NO_PROXY: localhost,127.0.0.1,::1
 
     shm_size: "1gb"
 
-    # Runtime isolation and writable paths from the upstream 0.9.4 Compose file.
+    # Runtime isolation and writable paths from the upstream Compose file.
     user: "appuser"
     cap_drop:
       - ALL
@@ -31,7 +32,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 4G
+          memory: 3G
           pids: 512
         reservations:
           memory: 1G
@@ -43,9 +44,14 @@ services:
       retries: 3
       start_period: 40s
 
+    # Crawl4AI checks every website address itself, so it also needs a network
+    # that can look up names. It refuses private addresses on its own.
     networks:
       - local-ai-network
+      - gateway-outside
 
 networks:
   local-ai-network:
+    external: true
+  gateway-outside:
     external: true
