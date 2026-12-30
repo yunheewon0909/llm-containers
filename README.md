@@ -35,7 +35,7 @@ LM Studio (macOS)
 Docker ├── Open WebUI
        ├── Hermes
        ├── SearXNG (search)
-       ├── OpenClaw (behind its own gate, openclaw-edge)
+       ├── OpenClaw
        └── Crawl4AI (page extraction)
                 │
                 └── Internet
@@ -273,7 +273,6 @@ open-webui
 hermes
 searxng
 crawl4ai
-openclaw-edge
 ```
 
 Hermes is listed as a configured service; it is currently paused as noted above.
