@@ -69,6 +69,8 @@ services:
         # Containers that ask for the Mac get this gate, which knows only 1234.
         aliases:
           - host.docker.internal
+        # Fixed, so that OpenClaw can trust exactly this proxy.
+        ipv4_address: 172.19.0.2
       outside:
 
 networks:
@@ -78,5 +80,10 @@ networks:
     internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: 172.19.0.0/16
+          # Other containers get addresses from here, never the fixed one.
+          ip_range: 172.19.128.0/17
   outside:
     name: gateway-outside

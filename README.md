@@ -19,7 +19,7 @@ Every port is different and is open only on this Mac (`127.0.0.1`).
 | Hermes API (off by default) | `http://localhost:8642` | `http://hermes:8642` |
 
 Port `1234` belongs to LM Studio. The [gateway](gateway/README.md) publishes all of
-these ports, so it must be running. Hermes is set up here but not running.
+these ports, so it must be running.
 
 Open WebUI, OpenClaw, Hermes, and SearXNG store persistent runtime data in Docker named
 volumes. Crawl4AI uses temporary filesystems for caches, jobs, and artifacts;
@@ -80,8 +80,7 @@ cd ../open-webui
 docker compose up -d
 ```
 
-Start OpenClaw. It opens blank; see the [OpenClaw guide](openclaw/README.md) to set
-it up:
+Start OpenClaw. It opens blank:
 
 ```bash
 cd ../openclaw
@@ -89,15 +88,62 @@ test -f .env || (umask 077; echo "OPENCLAW_GATEWAY_TOKEN=$(openssl rand -hex 32)
 docker compose up -d
 ```
 
-Initial Hermes setup:
+Then follow the [OpenClaw guide](openclaw/README.md#set-up) from "Set up" to "Open
+the web page".
 
-```bash
-cd ../hermes
-docker compose run --rm hermes setup
-docker compose up -d
-```
+Start and set up Hermes with the [Hermes guide](hermes/README.md#set-up).
 
-The web page needs a few more steps; see the [Hermes guide](hermes/README.md#web-page).
+### Choices to ask about first
+
+Parts marked **(Optional)** in the guides depend on the owner's taste. Before
+setting anything up, an agent must ask the owner about each row, all in one go, and
+must not pick for them. "Current" is what this Mac uses; offer it as the default.
+
+| Question | Options | Current |
+| --- | --- | --- |
+| Which services? | Open WebUI, OpenClaw, Hermes, SearXNG, Crawl4AI | all |
+| Which LM Studio model? | any model LM Studio has | `qwen/qwen4-35b-a3b` |
+| OpenClaw memory search? | an LM Studio embedding model, or skip | `text-embedding-nomic-embed-text-v1.5` |
+| How should agents search the web? | SearXNG on this Mac, another provider, or no search | SearXNG |
+| How should agents read pages? | Crawl4AI: also reads JavaScript pages. Built in: simpler, but misses them in OpenClaw and uses an outside company in Hermes. | Crawl4AI for both |
+| Open from a phone? | Tailscale, chosen per service, or only this Mac | Tailscale for all but Crawl4AI |
+| How to sign in to Hermes? | password, or Nous Portal (recommended by Hermes) | password |
+
+Not a choice: the gateway, the trusted proxy address, `127.0.0.1` ports, and no
+shared Mac folders. They are the sandbox.
+
+### Order for an agent
+
+An agent that rebuilds everything should ask the questions above, then follow this
+order and skip what the owner did not choose:
+
+1. Gateway, SearXNG, Crawl4AI, Open WebUI, OpenClaw, as above. The `.env` files
+   must exist before the next steps.
+2. The owner runs OpenClaw's setup, because it asks questions and needs the LM
+   Studio API key.
+3. The parts in [Connect search, page reading, and the proxy](openclaw/README.md#connect-search-page-reading-and-the-proxy),
+   including the restart at its end.
+4. The parts in the [Hermes guide](hermes/README.md#set-up). The owner types the LM
+   Studio key and a new password, then restart.
+5. The Tailscale entries in [Remote Access](#remote-access-with-tailscale).
+6. The owner opens OpenClaw on each device and approves the pairing request.
+
+An agent must not type, print, or commit the owner's keys and passwords. Errors met
+during the first installation, with their fixes, are listed in the "Problems and
+fixes" tables of the two guides.
+
+### Shared by the agents
+
+| | OpenClaw | Hermes |
+| --- | --- | --- |
+| Model | LM Studio | LM Studio |
+| Web search | SearXNG | SearXNG |
+| Page reading | Crawl4AI over MCP, `md` only | Crawl4AI over MCP, `md` only |
+| Built-in page reader | turned off | no provider, outside services turned off |
+| Trusted proxy | `172.19.0.2` (gateway nginx) | `172.19.0.2` (gateway nginx) |
+
+Settings, chats, and memory are separate. Only `md` is allowed, because the other
+Crawl4AI tools can also run code in pages. Crawl4AI's key itself allows all of them.
 
 To remove the Hermes container and all persistent Hermes data, see
 [Reset Hermes](hermes/README.md#reset-hermes).
@@ -266,20 +312,32 @@ openclaw
 hermes
 ```
 
-Hermes appears only while it is running.
-
 ## Remote Access with Tailscale
 
 Services remain bound to `127.0.0.1`. These are published to the tailnet as of
-2026-12-30:
+2026-12-31:
 
 | Service | Tailnet HTTPS port | Port on this Mac |
 | --- | --- | --- |
 | Open WebUI | `10000` | `3000` |
 | SearXNG | `8443` | `8888` |
+| OpenClaw | `18790` | `18790` |
+| Hermes | `9120` | `9120` |
 
-OpenClaw, Hermes, and Crawl4AI are not published. The old Hermes entries `9119`
-and `5901` were turned off on 2026-12-30.
+Crawl4AI is not published. The old entries `9119`, `5901`, and `15000` were turned off.
+
+Publish all four at once:
+
+```bash
+TS=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+"$TS" serve --bg --https=10000 localhost:3000
+"$TS" serve --bg --https=8443 localhost:8888
+"$TS" serve --bg --https=18790 localhost:18790
+"$TS" serve --bg --https=9120 localhost:9120
+```
+
+OpenClaw and Hermes also need the proxy settings in their guides. Without them
+OpenClaw answers `403`, and Hermes `502` until it has a password.
 
 The Open WebUI address must also be in `open-webui/.env`; see the
 [Open WebUI guide](open-webui/README.md#remote-access-with-tailscale).
