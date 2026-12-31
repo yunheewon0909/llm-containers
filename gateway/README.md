@@ -41,8 +41,17 @@ If the gateway stops, every web page and the containers' internet access stop to
 | `9120` | Hermes web page |
 | `8642` | Hermes API |
 
-To add one, add it to `ports` in `compose.yaml` and to `map` and `listen` in
-`nginx.conf`.
+To add one, add it to `ports` in `compose.yaml` and to `map` and `listen` in the
+`stream` part of `nginx.conf`.
+
+OpenClaw's port is different: it is in the `http` part, because OpenClaw wants its
+proxy to name the client. nginx overwrites the forwarded headers there.
+
+nginx has the fixed address `172.19.0.2`, and Docker gives the other containers
+addresses from `172.19.128.0/17`. OpenClaw and Hermes trust exactly this address as
+their proxy. If you change it, change `gateway.trustedProxies` in OpenClaw and
+`dashboard.trusted_proxies` in Hermes too. Pick a range that your home network
+does not use.
 
 ## What it does not stop
 
