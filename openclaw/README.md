@@ -40,9 +40,8 @@ The setup ends with `Another gateway already owns this state directory` and
 ## Connect search, page reading, and the proxy
 
 Run these after the setup, from this directory. The gateway must be running, plus
-SearXNG and Crawl4AI if they are chosen. Parts marked **(Optional)** depend on the
-owner's taste: an agent must ask first, see
-[Choices to ask about first](../README.md#choices-to-ask-about-first).
+SearXNG and Crawl4AI. Search and page reading use these two containers by default;
+an agent sets them up without asking.
 
 Required: trust the gateway's nginx, and nothing else, as the proxy in front.
 
@@ -51,7 +50,7 @@ oc() { docker compose exec -T openclaw node dist/index.js "$@"; }
 oc config set gateway.trustedProxies '["172.19.0.2"]' --strict-json
 ```
 
-### (Optional) Web search with SearXNG
+### Web search with SearXNG
 
 ```bash
 oc() { docker compose exec -T openclaw node dist/index.js "$@"; }
@@ -60,9 +59,9 @@ oc config set plugins.entries.searxng.config.webSearch.baseUrl http://searxng:80
 oc config set tools.web.search.provider searxng
 ```
 
-### (Optional) Page reader: choose A or B
+### Page reading with Crawl4AI
 
-**A. Crawl4AI**, the current choice. It runs JavaScript, so it reads more pages. It
+**A. Crawl4AI**, the default. It runs JavaScript, so it reads more pages. It
 took 1.6 to 1.8 seconds per page in a small test. Needs `../crawl4ai/.env`.
 
 ```bash
@@ -83,7 +82,7 @@ docker compose exec -T openclaw sh -c 'cat >> ~/.openclaw/workspace/AGENTS.md' <
 EOF
 ```
 
-**B. Built-in reader.** Simpler and faster (0.1 to 1.1 seconds in the same test),
+**B. Built-in reader.** Only if the owner asks for it. Simpler and faster (0.1 to 1.1 seconds in the same test),
 but pages that need JavaScript come back almost empty.
 
 ```bash
@@ -154,6 +153,82 @@ through Tailscale.
 
 The commands above (choice A) were also run from zero in a separate blank container,
 without the owner's interactive setup. Choice B worked here earlier.
+
+## Back up and restore
+
+Follows the official [backup guide](https://docs.openclaw.ai/install/backups). Read
+[Back up and restore the agents](../README.md#back-up-and-restore-the-agents) first.
+Run from this directory. Backups go to `backups/<date>-<time>/` here. Git ignores
+that folder, because the files hold keys and chats.
+
+### Back up
+
+This works while OpenClaw is running:
+
+```bash
+(
+set -e
+umask 077
+B="$PWD/backups/$(date +%F-%H%M)"
+mkdir -p "$B"
+docker compose exec -T openclaw sh -c 'mkdir -p /tmp/bk && node dist/index.js backup create --output /tmp/bk --verify'
+docker compose exec -T openclaw sh -c 'cat /tmp/bk/*.tar.gz && rm -r /tmp/bk' > "$B/openclaw-backup.tar.gz"
+tar tzf "$B/openclaw-backup.tar.gz" > /dev/null
+cp .env "$B/openclaw.env"
+cp ../crawl4ai/.env "$B/crawl4ai.env"
+ls -l "$B"
+)
+```
+
+### Restore
+
+First check that a backup is there. Nothing listed means there is none: ask the
+owner for it, or [set up](#set-up) from zero.
+
+```bash
+find backups -type f 2>/dev/null | sort
+```
+
+**This replaces everything OpenClaw has now**, so an agent must name the backup it
+will use and get the owner's yes first. It takes the newest backup; to use another
+one, set `B` to its full path. Without the two files it stops before changing
+anything, and OpenClaw checks the archive before the old data is deleted.
+
+```bash
+(
+set -e
+B=$(find "$PWD/backups" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | tail -1)
+for f in openclaw-backup.tar.gz openclaw.env; do
+  test -s "$B/$f" || { echo "STOP: $f not found in backups/"; exit 1; }
+done
+echo "Restoring $B"
+cp "$B/openclaw.env" .env
+docker compose stop
+docker compose run --rm --no-deps -T -v "$B:/backup:ro" openclaw sh -c '
+set -e
+node dist/index.js backup restore /backup/openclaw-backup.tar.gz --target /tmp/restored
+D=$(find /tmp/restored -type d -path "*/payload/posix/home/node/.openclaw" | head -1)
+test -f "$D/openclaw.json"
+find ~/.openclaw -mindepth 1 -delete
+cp -a "$D/." ~/.openclaw/'
+docker compose run --rm --no-deps -T openclaw node dist/index.js doctor --non-interactive || true
+docker compose run --rm --no-deps -T openclaw node dist/index.js plugins install @openclaw/searxng-plugin --force
+docker compose up -d
+)
+```
+
+Plugins are not in the archive, so each one is installed again; SearXNG is the only
+one here. `doctor` reports that the Gateway is not reachable: it is stopped at that
+point, so this is expected. Approved browsers stay approved.
+
+Check that it works and still searches with SearXNG and reads with Crawl4AI:
+
+```bash
+docker compose exec openclaw node dist/index.js config validate
+docker compose exec openclaw node dist/index.js config get tools.web.search.provider
+docker compose exec openclaw node dist/index.js mcp list
+docker compose exec openclaw node dist/index.js infer web search --query "Node.js LTS" --limit 1
+```
 
 ## Go back to blank
 

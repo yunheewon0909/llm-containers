@@ -104,18 +104,28 @@ must not pick for them. "Current" is what this Mac uses; offer it as the default
 | Which services? | Open WebUI, OpenClaw, Hermes, SearXNG, Crawl4AI | all |
 | Which LM Studio model? | any model LM Studio has | `qwen/qwen4-35b-a3b` |
 | OpenClaw memory search? | an LM Studio embedding model, or skip | `text-embedding-nomic-embed-text-v1.5` |
-| How should agents search the web? | SearXNG on this Mac, another provider, or no search | SearXNG |
-| How should agents read pages? | Crawl4AI: also reads JavaScript pages. Built in: simpler, but misses them in OpenClaw and uses an outside company in Hermes. | Crawl4AI for both |
 | Open from a phone? | Tailscale, chosen per service, or only this Mac | Tailscale for all but Crawl4AI |
 | How to sign in to Hermes? | password, or Nous Portal (recommended by Hermes) | password |
+
+Default, not a question: OpenClaw and Hermes search with this repository's SearXNG
+and read pages with its Crawl4AI. An agent sets both up for each agent, and uses
+something else only if the owner asks for it.
 
 Not a choice: the gateway, the trusted proxy address, `127.0.0.1` ports, and no
 shared Mac folders. They are the sandbox.
 
 ### Order for an agent
 
-An agent that rebuilds everything should ask the questions above, then follow this
-order and skip what the owner did not choose:
+First look for backups:
+
+```bash
+find openclaw/backups hermes/backups -type f 2>/dev/null | sort
+```
+
+If there are any, tell the owner which ones and ask whether to
+[restore them](#back-up-and-restore-the-agents) or start from zero. For a start from
+zero, ask the questions above, then follow this order and skip what the owner did
+not choose:
 
 1. Gateway, SearXNG, Crawl4AI, Open WebUI, OpenClaw, as above. The `.env` files
    must exist before the next steps.
@@ -291,6 +301,48 @@ Open WebUI migrates its database to a new schema on startup, so going back to
 an older image may not work. [Back up](open-webui/README.md#update) the
 `open-webui-data` volume first. On 2026-12-30, Open WebUI went from 0.14.2 to
 0.14.3 and kept all conversations and files.
+
+## Back up and restore the agents
+
+Each agent's backup is one file with its settings, keys, memory, rules, and chats,
+kept in its own folder:
+
+| Agent | Backup folder | Steps |
+| --- | --- | --- |
+| OpenClaw | `openclaw/backups/<date>-<time>/` | [Back up and restore](openclaw/README.md#back-up-and-restore) |
+| Hermes | `hermes/backups/<date>-<time>/` | [Back up and restore](hermes/README.md#back-up-and-restore) |
+
+To rebuild from backups:
+
+1. Check that the backup files are there. If not, stop and ask the owner for them.
+2. Start LM Studio and the [gateway](gateway/README.md).
+3. Put the old Crawl4AI token back **before** starting Crawl4AI, because both agents
+   hold it. This keeps a token that is already there:
+
+   ```bash
+   test -f crawl4ai/.env || cp "$(find openclaw/backups hermes/backups -name crawl4ai.env 2>/dev/null | sort | tail -1)" crawl4ai/.env
+   ```
+
+4. Start SearXNG and Crawl4AI as in [Initial Setup](#initial-setup).
+5. Restore OpenClaw and Hermes. Skip their setup steps and onboarding.
+6. (Optional) Set up [Tailscale](#remote-access-with-tailscale) again.
+
+If Crawl4AI already had another token, page reading fails with `401`. Then set the
+new token in both agents, see "Page reading with Crawl4AI" in their guides.
+
+- **Backups hold keys and chats.** Git ignores the `backups/` folders. Never add them
+  with `git add -f`; this repository is public.
+- A fresh clone has no backups. Copy both `backups/` folders over from the old Mac.
+- `git clean -fdx` or deleting the repository deletes them too. Keep a second,
+  private copy on another disk.
+- Not included: LM Studio models and its API key setting, Tailscale, and
+  [Open WebUI](open-webui/README.md#update), which has its own backup.
+- A restore goes back to the time of the backup. Use the same or a newer version.
+- Do not run the old and the restored copy side by side for normal use.
+
+Tested on 2026-12-31: both backups were restored into blank temporary containers.
+Settings, memory, and chats matched, and both agents answered, read a page, and
+recalled a stored fact.
 
 ## Network
 
