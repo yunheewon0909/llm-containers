@@ -33,8 +33,10 @@ services:
 
   # Inbound: the web pages, and LM Studio for the containers.
   nginx:
-    image: nginxinc/nginx-unprivileged:alpine
+    image: nginx:alpine
     container_name: gateway-nginx
+    # The image's own unprivileged nginx user.
+    user: "101:101"
     restart: unless-stopped
 
     volumes:
