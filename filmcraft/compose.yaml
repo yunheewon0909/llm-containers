@@ -26,6 +26,10 @@ services:
     environment:
       SUPERGATEWAY_API_KEY: ${FILMCRAFT_API_KEY:?Create .env first, see README.md}
       HOME: /tmp
+      # Give memory back after an export. Without these, every chat that stays
+      # open keeps about 1.6 GB, and a few of them fill the limit below.
+      MALLOC_ARENA_MAX: "2"
+      MALLOC_TRIM_THRESHOLD_: "131072"
       TZ: Asia/Seoul
 
     # The only folder it can see.

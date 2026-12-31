@@ -7,11 +7,12 @@ stand at its edge:
 - **Squid** (outbound) lets public websites through and refuses the Mac, the
   home network, the tailnet, and other private addresses.
 - **nginx** (inbound) publishes the web pages on this Mac and passes the
-  containers' LM Studio requests to port `1234` on the Mac.
+  containers' requests to LM Studio (port `1234`) and to the optional
+  [speech server](../README.md#speech-to-text-on-the-mac-optional) (port `8178`) on the Mac.
 
 ```text
 browser on this Mac ──→ nginx ──→ web pages of the containers
-containers ──→ nginx ──→ LM Studio (port 1234 only)
+containers ──→ nginx ──→ LM Studio (port 1234), speech server (port 8178)
 containers ──→ Squid ──→ public websites (ports 80 and 443)
 containers ──✕── Mac, home network, tailnet
 ```

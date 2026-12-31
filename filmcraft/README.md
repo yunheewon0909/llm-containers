@@ -34,7 +34,7 @@ sed -n '/^FILMCRAFT_API_KEY=/p' ../filmcraft/.env | docker compose exec -T openc
   sh -c 'umask 077; cat >> ~/.openclaw/.env'
 oc mcp add filmcraft --url http://filmcraft:8000/sse --transport sse \
   --header 'Authorization=Bearer ${FILMCRAFT_API_KEY}' \
-  --include command_list,command_run,doc_inspect,media_import,render_frame \
+  --include command_list,command_run,command_batch,doc_inspect,media_import,render_frame \
   --timeout 600 --no-probe
 docker compose exec -T openclaw sh -c 'cat >> ~/.openclaw/workspace/AGENTS.md' < ../filmcraft/agent-rules.md
 docker compose restart
@@ -51,7 +51,7 @@ hc mcp_servers.filmcraft.url http://filmcraft:8000/sse
 hc mcp_servers.filmcraft.transport sse
 hc mcp_servers.filmcraft.headers.Authorization 'Bearer ${FILMCRAFT_API_KEY}'
 hc mcp_servers.filmcraft.timeout 600
-hc mcp_servers.filmcraft.tools.include '["command_list","command_run","doc_inspect","media_import","render_frame"]'
+hc mcp_servers.filmcraft.tools.include '["command_list","command_run","command_batch","doc_inspect","media_import","render_frame"]'
 hc mcp_servers.filmcraft.tools.resources false
 hc mcp_servers.filmcraft.tools.prompts false
 docker compose exec -T -u hermes hermes sh -c 'cat >> /opt/data/SOUL.md' < ../filmcraft/agent-rules.md
@@ -62,8 +62,8 @@ docker compose exec hermes hermes mcp test filmcraft
 [agent-rules.md](agent-rules.md) tells the agents the tested command order and the
 shared folder's rules.
 
-Only five of FilmCraft's 17 tools are allowed. `command_run` reaches every editing
-command, and a short list keeps small models from missing their other tools.
+Only six of FilmCraft's 17 tools are allowed. `command_run` reaches every editing
+command, `command_batch` runs several in one call, and a short list keeps small models from missing their other tools.
 
 ## Limits
 
@@ -85,6 +85,7 @@ command, and a short list keeps small models from missing their other tools.
 | `401` | Missing or old key | Set `FILMCRAFT_API_KEY` in the agent again, then restart the agent. |
 | `403` from Squid | The gate does not know FilmCraft | Restart `gateway-squid` after changing `../gateway/squid.conf`. |
 | Import succeeds, but the project stays empty | Streamable HTTP starts a new FilmCraft for every call | Use the `/sse` address and `sse` transport, as above. |
+| `Connection closed`, or the agent says FilmCraft is paused | It ran out of memory and lost the open project | Keep the two `MALLOC_` lines in `compose.yaml`, run `docker compose up -d`, and ask the agent to build the project again. |
 | `unknown mcp option --headless` | Older FilmCraft | Use `filmcraft-cli mcp` without it, as in `compose.yaml`. |
 
 Tested on 2026-12-31: OpenClaw and Hermes each took a video from the shared folder,

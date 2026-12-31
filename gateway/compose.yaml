@@ -66,7 +66,7 @@ services:
 
     networks:
       local-ai-network:
-        # Containers that ask for the Mac get this gate, which knows only 1234.
+        # Containers that ask for the Mac get this gate, which knows only 1234 and 8178.
         aliases:
           - host.docker.internal
         # Fixed, so that OpenClaw can trust exactly this proxy.
