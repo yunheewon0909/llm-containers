@@ -54,6 +54,10 @@ hc mcp_servers.crawl4ai.tools.prompts false
 # Show the reader to the model directly. Otherwise it stays hidden behind
 # tool_search, and Hermes tries its own readers, which are not set up.
 hc tools.tool_search.enabled off
+
+# That shows every tool at once. Drop the web page's screen helpers (themes, tours,
+# preview panes) so the list stays short enough for a small model.
+hc agent.disabled_toolsets '["desktop_ui","project","catalog"]'
 docker compose exec -T -u hermes hermes sh -c 'cat >> /opt/data/SOUL.md' <<'EOF'
 
 ## Reading web pages
@@ -145,6 +149,7 @@ Port `8642` is the optional API. It does not answer unless
 | `no API key is configured` for `lmstudio` | `LM_API_KEY` is missing | Set the key, then restart. |
 | Sign-in fails only through Tailscale | `webapp.public_url` is not the address in the browser | Set it to the exact `https://...:9120` address, then restart. |
 | Hermes says its page tools are unavailable | The Crawl4AI tool is hidden behind `tool_search` | Set `tools.tool_search.enabled` to `off` as above, then restart. |
+| Hermes says it has no `memory` tool | Seen in the web page: the model got 36 tools at once and overlooked it | Set `agent.disabled_toolsets` as above, restart, and start a new chat. |
 | `web extract (no provider ...)` in `hermes doctor` | Intended: pages are read with Crawl4AI | None. |
 
 ## Virtual desktop
