@@ -76,6 +76,10 @@ docker compose pull && docker compose up -d
 Squid uses Canonical's maintained `7.2-26.04_stable` tag, which receives updates.
 The image's `latest` tag was still an old 6.13 release on 2026-12-30.
 
+nginx uses the official `nginx:alpine` image, run as its unprivileged user. On
+2026-12-31 it was 1.31.11, while `nginxinc/nginx-unprivileged` was still 1.31.7
+without the later security fixes.
+
 ## Verification (2026-12-30)
 
 Tested from inside OpenClaw and Open WebUI, and with a temporary Hermes.
@@ -85,6 +89,9 @@ Tested from inside OpenClaw and Open WebUI, and with a temporary Hermes.
   `169.254.169.254`, and a public name that points to `127.0.0.1`.
 - Failed without Squid: every address outside `local-ai-network`.
 - `openclaw proxy validate` passed.
+
+Repeated on 2026-12-31 after the nginx image change: the web pages, Tailscale,
+websites, and LM Studio passed, and the Mac and direct routes were refused.
 
 ## References
 
