@@ -9,9 +9,10 @@ An earlier test with a custom desktop image is summarized in
 
 ## Set up
 
-LM Studio and the [gateway](../gateway/README.md) must be running, plus SearXNG and
-Crawl4AI if they are chosen. Run from this directory. Parts marked **(Optional)**
-depend on the owner's taste: an agent must ask first, see
+LM Studio, the [gateway](../gateway/README.md), SearXNG, and Crawl4AI must be
+running. Run from this directory. Search and page reading use these two containers
+by default; an agent sets them up without asking. Parts marked **(Optional)** depend
+on the owner's taste: an agent must ask first, see
 [Choices to ask about first](../README.md#choices-to-ask-about-first).
 
 Required: start it and connect LM Studio. Ask which model to use; this is the
@@ -26,7 +27,7 @@ hc model.base_url http://host.docker.internal:1234/v1
 hc model.default qwen/qwen4-35b-a3b
 ```
 
-### (Optional) Web search with SearXNG
+### Web search with SearXNG
 
 ```bash
 hc() { docker compose exec -T hermes hermes config set "$1" "$2"; }
@@ -34,9 +35,9 @@ hc SEARXNG_URL http://searxng:8080
 hc web.search_backend searxng
 ```
 
-### (Optional) Page reader: choose A or B
+### Page reading with Crawl4AI
 
-**A. Crawl4AI**, the current choice. Pages are read on this Mac. Needs
+**A. Crawl4AI**, the default. Pages are read on this Mac. Needs
 `../crawl4ai/.env`. The first line stops Hermes from sending searches and page
 addresses to outside companies.
 
@@ -54,6 +55,10 @@ hc mcp_servers.crawl4ai.tools.prompts false
 # Show the reader to the model directly. Otherwise it stays hidden behind
 # tool_search, and Hermes tries its own readers, which are not set up.
 hc tools.tool_search.enabled off
+
+# That shows every tool at once. Drop the web page's screen helpers (themes, tours,
+# preview panes) so the list stays short enough for a small model.
+hc agent.disabled_toolsets '["desktop_ui","project","catalog"]'
 docker compose exec -T -u hermes hermes sh -c 'cat >> /opt/data/SOUL.md' <<'EOF'
 
 ## Reading web pages
@@ -63,7 +68,7 @@ docker compose exec -T -u hermes hermes sh -c 'cat >> /opt/data/SOUL.md' <<'EOF'
 EOF
 ```
 
-**B. Built-in `web_extract`.** Page addresses go to an outside company, for example
+**B. Built-in `web_extract`.** Only if the owner asks for it. Page addresses go to an outside company, for example
 Firecrawl. Taken from the official guide, not tested here.
 
 ```bash
@@ -145,6 +150,7 @@ Port `8642` is the optional API. It does not answer unless
 | `no API key is configured` for `lmstudio` | `LM_API_KEY` is missing | Set the key, then restart. |
 | Sign-in fails only through Tailscale | `webapp.public_url` is not the address in the browser | Set it to the exact `https://...:9120` address, then restart. |
 | Hermes says its page tools are unavailable | The Crawl4AI tool is hidden behind `tool_search` | Set `tools.tool_search.enabled` to `off` as above, then restart. |
+| Hermes says it has no `memory` tool | Seen in the web page: the model got 36 tools at once and overlooked it | Set `agent.disabled_toolsets` as above, restart, and start a new chat. |
 | `web extract (no provider ...)` in `hermes doctor` | Intended: pages are read with Crawl4AI | None. |
 
 ## Virtual desktop
@@ -180,6 +186,77 @@ Update:
 
 ```bash
 docker compose pull && docker compose up -d
+```
+
+## Back up and restore
+
+Follows the official [backup guide](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/backup-and-transfer.md). Read
+[Back up and restore the agents](../README.md#back-up-and-restore-the-agents) first.
+Run from this directory. Backups go to `backups/<date>-<time>/` here. Git ignores
+that folder, because the files hold keys and chats.
+
+### Back up
+
+This works while Hermes is running:
+
+```bash
+(
+set -e
+umask 077
+B="$PWD/backups/$(date +%F-%H%M)"
+mkdir -p "$B"
+docker compose exec -T hermes hermes backup -o /tmp/hermes-backup.zip
+docker compose exec -T hermes sh -c 'cat /tmp/hermes-backup.zip && rm /tmp/hermes-backup.zip' > "$B/hermes-backup.zip"
+unzip -tq "$B/hermes-backup.zip"
+cp ../crawl4ai/.env "$B/crawl4ai.env"
+ls -l "$B"
+)
+```
+
+### Restore
+
+First check that a backup is there. Nothing listed means there is none: ask the
+owner for it, or [set up](#set-up) from zero.
+
+```bash
+find backups -type f 2>/dev/null | sort
+```
+
+**This replaces the settings, memory, and chats Hermes has now**, so an agent must
+name the backup it will use and get the owner's yes first. It takes the newest
+backup; to use another one, set `B` to its full path. Without the file it stops
+before changing anything.
+
+The gateway inside the container must be stopped first, or Hermes refuses to replace
+its chat database. `no such gateway` means it is still starting, which can take two
+minutes on a new container; the loop tries again.
+
+```bash
+(
+set -e
+B=$(find "$PWD/backups" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | tail -1)
+test -s "$B/hermes-backup.zip" || { echo "STOP: hermes-backup.zip not found in backups/"; exit 1; }
+echo "Restoring $B"
+docker compose up -d
+docker compose exec -T hermes sh -c 'cat > /tmp/hermes-backup.zip' < "$B/hermes-backup.zip"
+until docker compose exec -T hermes hermes gateway stop; do sleep 2; done
+docker compose exec -T hermes hermes import /tmp/hermes-backup.zip --force
+docker compose exec -T hermes rm /tmp/hermes-backup.zip
+docker compose exec -T hermes hermes gateway start
+docker compose restart
+)
+```
+
+On another Mac, set `webapp.public_url` to its address, see
+[(Optional) Web page](#optional-web-page).
+
+Check, once `http://localhost:9120` shows the sign-in page, that it works and still
+searches with SearXNG and reads with Crawl4AI:
+
+```bash
+docker compose exec hermes hermes webapp --status
+docker compose exec hermes hermes config get web.search_backend
+docker compose exec hermes hermes mcp test crawl4ai
 ```
 
 ## Reset Hermes
