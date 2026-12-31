@@ -2,41 +2,44 @@ name: hermes
 
 services:
   hermes:
-    build:
-      context: .
-      args:
-        HERMES_TAG: ${HERMES_TAG:-latest}
-        CUA_DRIVER_VERSION: ${CUA_DRIVER_VERSION:-0.21.0}
-    image: local/hermes-agent-desktop:${HERMES_TAG:-latest}
+    # The official image with a virtual desktop (TigerVNC, Xfce, Chromium).
+    image: nousresearch/hermes-agent:latest-desktop
     container_name: hermes
 
     restart: unless-stopped
 
     command: gateway run
 
-    environment:
-      DISPLAY: ":99"
-      XDG_SESSION_TYPE: x11
-      XDG_RUNTIME_DIR: /run/hermes-desktop
-      XDG_CURRENT_DESKTOP: Openbox
-      DBUS_SESSION_BUS_ADDRESS: unix:path=/run/hermes-desktop/dbus-session-bus
-      NO_AT_BRIDGE: "0"
-      HERMES_DASHBOARD: "1"
-      HERMES_DASHBOARD_HOST: "0.0.0.0"
-      HERMES_DASHBOARD_PORT: "9119"
-
-    ports:
-      - "127.0.0.1:8642:8642"
-      - "127.0.0.1:5901:5900"
-      - "127.0.0.1:9119:9119"
-
     shm_size: "1gb"
+
+    environment:
+      # The only way out is the gate, see ../gateway/README.md.
+      HTTP_PROXY: http://squid:3128
+      HTTPS_PROXY: http://squid:3128
+      http_proxy: http://squid:3128
+      https_proxy: http://squid:3128
+      NO_PROXY: localhost,127.0.0.1,::1,host.docker.internal,searxng,crawl4ai
+      no_proxy: localhost,127.0.0.1,::1,host.docker.internal,searxng,crawl4ai
 
     volumes:
       - hermes-data:/opt/data
 
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    # The image starts as root, then runs Hermes as its own user. These are the
+    # few root rights that step needs.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
+      - KILL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 4g
+    cpus: 2
+    pids_limit: 2048
 
     networks:
       - local-ai-network

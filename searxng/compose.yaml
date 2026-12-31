@@ -2,23 +2,37 @@ name: searxng
 
 services:
   searxng:
-    build:
-      context: .
-      pull: true
-
-    image: local/searxng:latest
+    image: ghcr.io/searxng/searxng:latest
     container_name: searxng
 
     restart: unless-stopped
 
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Create .env first, see README.md}
+      # The only way out is the gate, see ../gateway/README.md. Searches use the
+      # same address from config/settings.yml.
+      HTTP_PROXY: http://squid:3128
+      HTTPS_PROXY: http://squid:3128
+      NO_PROXY: localhost,127.0.0.1,::1
+
+    # The image's own searxng user instead of root.
+    user: "977:977"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 1g
+    pids_limit: 256
+
     volumes:
+      - ./config:/etc/searxng:ro
       - searxng-cache:/var/cache/searxng
 
     networks:
       - local-ai-network
-
-    ports:
-      - "127.0.0.1:8888:8080"
 
 volumes:
   searxng-cache:

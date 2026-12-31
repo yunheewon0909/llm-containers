@@ -1,7 +1,7 @@
 # Crawl4AI
 
 Self-hosted page extraction alongside the existing SearXNG service.
-Uses the official ARM64-compatible `unclecode/crawl4ai:0.9.4` image and the
+Uses the official ARM64-compatible `unclecode/crawl4ai:latest` image and the
 existing `local-ai-network`. Plain Markdown extraction needs no LLM API key.
 
 | Client | SearXNG | Crawl4AI |
@@ -16,14 +16,13 @@ Run from this directory. Create a token only if `.env` does not already exist:
 ```bash
 test -f .env || (umask 077; printf 'CRAWL4AI_API_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env)
 chmod 600 .env
-docker network inspect local-ai-network >/dev/null
 docker compose config --quiet
 docker compose pull
 docker compose up -d --wait --wait-timeout 120
 ```
 
-The shared network is created by the existing stack. If setting up a new
-machine, create it once with `docker network create local-ai-network`.
+The [gateway](../gateway/README.md) must be running. It publishes
+Crawl4AI on this Mac and passes its page requests.
 
 Compose refuses to start with a missing or empty token. An exported shell
 variable overrides `.env`; avoid an old `CRAWL4AI_API_TOKEN` in your shell.
@@ -84,25 +83,30 @@ docker compose stop
 docker compose start --wait
 ```
 
-To recreate only this service, use `docker compose up -d --wait`. After editing
-the version in `compose.yaml`, use `docker compose pull` and
-`docker compose up -d --wait` to update it. Never run these commands from
+To recreate only this service, use `docker compose up -d --wait`. To update, use
+`docker compose pull` and `docker compose up -d --wait`. Never run these commands from
 another service's directory by mistake.
 
-The container has a 4 GiB memory limit, 512 PID limit, and 1 GiB private shared
-memory, following the upstream deployment defaults. Runtime caches, Redis
+The container has a 3 GiB memory limit, 512 PID limit, and 1 GiB private shared
+memory. The memory limit is lower than the upstream 4 GiB default. Runtime caches, Redis
 jobs, and screenshot/PDF artifacts use temporary filesystems and are lost
 when the container stops. Save any required results in the caller.
 
 ## References
 
 - [Official self-hosting documentation](https://docs.crawl4ai.com/core/self-hosting/)
-- [0.9.4 release](https://github.com/unclecode/crawl4ai/releases/tag/v0.9.4)
-- [Upstream 0.9.4 Compose configuration](https://github.com/unclecode/crawl4ai/blob/v0.9.4/docker-compose.yml)
+- [Releases](https://github.com/unclecode/crawl4ai/releases)
+- [Upstream Compose configuration](https://github.com/unclecode/crawl4ai/blob/main/docker-compose.yml)
 
-The self-hosting guide still includes older version examples; this setup pins
-the verified 0.9.4 release instead of using `latest`.
+## Verification (2026-12-30)
 
+Version 0.9.7: health, page extraction from two sites, and HTTP 401 without a
+token passed. Requests for the Mac, another container, a home network address,
+and a local file were all refused.
+
+Keep it that way: do not enable `CRAWL4AI_ALLOW_INTERNAL_URLS`,
+`CRAWL4AI_ALLOW_INSECURE_TLS`, `CRAWL4AI_HOOKS_ENABLED`, or
+`CRAWL4AI_EXECUTE_JS_ENABLED`.
 
 ## Verification (2026-10-09)
 

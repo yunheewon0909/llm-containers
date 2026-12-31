@@ -2,46 +2,38 @@
 
 Docker-based local AI stack using LM Studio as the inference backend.
 
-## Hermes Docker Test Status
-
-As of 2026-08-25, Docker-based Hermes use is temporarily paused while Hermes
-is tested directly on the macOS host. The current experience and the reason
-for this decision are documented in the
-[Hermes test notes](hermes/README.md#test-notes-2026-08-25).
+Every service uses the newest image of its official project. The gateway uses the
+newest maintained Squid and nginx images.
 
 ## Services
 
-| Service | Local address |
-| --- | --- |
-| Open WebUI | `http://localhost:3000` |
-| Hermes gateway | `http://localhost:8642` |
-| Hermes Agent Dashboard | `http://localhost:9119` |
-| Hermes virtual desktop | `vnc://localhost:5901` |
-| SearXNG | `http://localhost:8888` |
-| Crawl4AI | `http://localhost:11235` |
-| [OpenClaw](openclaw/README.md) | `http://localhost:18790` |
+Every port is different and is open only on this Mac (`127.0.0.1`).
 
-Open WebUI, Hermes, and SearXNG store persistent runtime data in Docker named
+| Service | Address on this Mac | Address for other containers |
+| --- | --- | --- |
+| [Open WebUI](open-webui/README.md) | `http://localhost:3000` | `http://open-webui:8080` |
+| [SearXNG](searxng/README.md) | `http://localhost:8888` | `http://searxng:8080` |
+| [Crawl4AI](crawl4ai/README.md) | `http://localhost:11235` | `http://crawl4ai:11235` |
+| [OpenClaw](openclaw/README.md) | `http://localhost:18790` | `http://openclaw:18789` |
+| [Hermes](hermes/README.md) web page | `http://localhost:9120` | `http://hermes:9120` |
+| Hermes API (off by default) | `http://localhost:8642` | `http://hermes:8642` |
+
+Port `1234` belongs to LM Studio. The [gateway](gateway/README.md) publishes all of
+these ports, so it must be running. Hermes is set up here but not running.
+
+Open WebUI, OpenClaw, Hermes, and SearXNG store persistent runtime data in Docker named
 volumes. Crawl4AI uses temporary filesystems for caches, jobs, and artifacts;
 save any required extraction results in the calling client.
 
 ## Architecture
 
 ```text
-LM Studio (macOS)
-       │
-       │ host.docker.internal:1234
-       │
-Docker ├── Open WebUI
-       ├── Hermes
-       ├── SearXNG (search)
-       ├── OpenClaw
-       └── Crawl4AI (page extraction)
-                │
-                └── Internet
-
-Shared Docker network:
-local-ai-network
+This Mac                     Docker
+─────────                    ──────────────────────────────────────────
+browser ─────────────────→  gateway-nginx ─→ Open WebUI, SearXNG,
+LM Studio :1234 ←─────────  gateway-nginx ←─ Crawl4AI, OpenClaw, Hermes
+                                                  │ (local-ai-network,
+public websites ←─────────  gateway-squid ←───────┘  no way out)
 ```
 
 ## Requirements
@@ -53,16 +45,18 @@ local-ai-network
 
 ## Initial Setup
 
-Create the shared Docker network once:
+Start the gateway first. It also creates the shared network:
 
 ```bash
-docker network create local-ai-network
+cd gateway
+docker compose up -d
 ```
 
 Start SearXNG:
 
 ```bash
-cd searxng
+cd ../searxng
+test -f .env || (umask 077; echo "SEARXNG_SECRET=$(openssl rand -hex 32)" > .env)
 docker compose up -d
 ```
 
@@ -86,13 +80,24 @@ cd ../open-webui
 docker compose up -d
 ```
 
+Start OpenClaw. It opens blank; see the [OpenClaw guide](openclaw/README.md) to set
+it up:
+
+```bash
+cd ../openclaw
+test -f .env || (umask 077; echo "OPENCLAW_GATEWAY_TOKEN=$(openssl rand -hex 32)" > .env)
+docker compose up -d
+```
+
 Initial Hermes setup:
 
 ```bash
 cd ../hermes
 docker compose run --rm hermes setup
-docker compose up -d --build
+docker compose up -d
 ```
+
+The web page needs a few more steps; see the [Hermes guide](hermes/README.md#web-page).
 
 To remove the Hermes container and all persistent Hermes data, see
 [Reset Hermes](hermes/README.md#reset-hermes).
@@ -198,7 +203,7 @@ Wikidata, and OpenStreetMap engines are not registered. See
 
 ## Crawl4AI and Search → Fetch
 
-Crawl4AI runs the official `unclecode/crawl4ai:0.9.4` ARM64-compatible image.
+Crawl4AI runs the official `unclecode/crawl4ai:latest` ARM64-compatible image.
 Plain Markdown extraction does not require an LLM API key.
 
 | Client | Search | Fetch |
@@ -221,42 +226,25 @@ test used `engines=github` per request without changing the default settings.
 Adding the service does not replace Open WebUI or Hermes's existing fetch
 tool. Client-specific tool integration remains a separate step. General web
 searches still need a responsive general-purpose SearXNG engine. Crawl4AI
-has a 4 GiB memory limit and 1 GiB private shared memory.
+has a 3 GiB memory limit and 1 GiB private shared memory.
 
 See [Crawl4AI usage and verification](crawl4ai/README.md).
 
 ## Update
 
-For Open WebUI and Crawl4AI, run inside the respective service directory:
+`latest` does not update by itself. Run this inside a service directory:
 
 ```bash
 docker compose pull && docker compose up -d
 ```
 
-For Hermes, which uses a local custom image:
-
-```bash
-docker compose build --pull
-docker compose up -d
-```
-
-For SearXNG, which also uses a local custom image:
-
-```bash
-docker compose build --pull
-docker compose up -d --force-recreate --renew-anon-volumes
-```
-
-A plain `up -d` keeps SearXNG's old `settings.yml` in an anonymous volume. See
-[SearXNG settings changes](searxng/README.md#settings-changes).
-
 After an update, check `docker logs <container>` for engines or services that
 failed to start or register.
 
 Open WebUI migrates its database to a new schema on startup, so going back to
-an older image may not work. Before skipping several versions, back up the
-`open-webui-data` volume. On 2026-12-05, Open WebUI went from 0.11.0 to 0.13.5
-and the migration finished without errors.
+an older image may not work. [Back up](open-webui/README.md#update) the
+`open-webui-data` volume first. On 2026-12-30, Open WebUI went from 0.14.2 to
+0.14.3 and kept all conversations and files.
 
 ## Network
 
@@ -269,20 +257,32 @@ docker network inspect local-ai-network
 Expected containers:
 
 ```text
+gateway-squid
+gateway-nginx
 open-webui
-hermes
 searxng
 crawl4ai
+openclaw
+hermes
 ```
 
-Hermes is listed as a configured service; it is currently paused as noted above.
+Hermes appears only while it is running.
 
 ## Remote Access with Tailscale
 
-Services remain bound to `127.0.0.1`.
+Services remain bound to `127.0.0.1`. These are published to the tailnet as of
+2026-12-30:
 
-On this host, OpenClaw manages the default HTTPS port `443`. Open WebUI uses
-HTTPS port `10000`, while its local Docker port remains `3000`.
+| Service | Tailnet HTTPS port | Port on this Mac |
+| --- | --- | --- |
+| Open WebUI | `10000` | `3000` |
+| SearXNG | `8443` | `8888` |
+
+OpenClaw, Hermes, and Crawl4AI are not published. The old Hermes entries `9119`
+and `5901` were turned off on 2026-12-30.
+
+The Open WebUI address must also be in `open-webui/.env`; see the
+[Open WebUI guide](open-webui/README.md#remote-access-with-tailscale).
 
 Open WebUI:
 
@@ -298,45 +298,46 @@ SearXNG web UI:
 /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --https=8443 localhost:8888
 ```
 
-Hermes Agent Dashboard:
-
-```bash
-/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --https=9119 localhost:9119
-```
-
-Hermes VNC uses raw TCP Serve rather than HTTP/HTTPS Serve:
-
-```bash
-/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --tcp=5901 tcp://localhost:5901
-```
-
 Check:
 
 ```bash
 /Applications/Tailscale.app/Contents/MacOS/Tailscale serve status
 ```
 
-Use the displayed MagicDNS name from another tailnet device. Open the web
-services with their displayed `https://` URLs and VNC with:
+Turn off an entry that is no longer used, for example `8443`:
 
-```text
-vnc://<mac-magicdns-name>:5901
+```bash
+/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --https=8443 off
 ```
 
-Hermes generates its VNC and Dashboard credentials in the persistent
-`hermes-data` volume. See [Hermes VNC and Dashboard credentials](hermes/README.md#vnc-and-dashboard-credentials)
-for the retrieval commands.
-
-Tailscale Serve is private to the tailnet and follows its access controls. Do
-not use Tailscale Funnel for Hermes VNC or the Dashboard.
+Use the displayed MagicDNS name and `https://` address from another tailnet
+device. Tailscale Serve is private to the tailnet and follows its access
+controls. Do not use Tailscale Funnel for these services.
 
 ## Security
 
-All host ports remain bound to `127.0.0.1`. Do not change them to a public
+OpenClaw and Hermes can run commands, so the containers act as their sandbox.
+
+| Limit | Open WebUI | SearXNG | Crawl4AI | OpenClaw | Hermes |
+| --- | --- | --- | --- | --- | --- |
+| Mac folders | none | its settings, read-only | none | none | none |
+| Root rights | dropped | dropped | dropped | dropped | six kept for startup |
+| Program files | writable | read-only | read-only | read-only | writable |
+| Memory | 3 GiB | 1 GiB | 3 GiB | 3 GiB | 4 GiB |
+
+The containers have no direct way out. The [gateway](gateway/README.md) passes
+public websites and LM Studio, and refuses the rest of the Mac, the home network,
+and the tailnet. It does not stop an agent from sending what it knows to a public
+website, and the containers can reach each other, so give every service a password
+or key.
+Never share the home folder or the Docker socket with a container, and do not
+connect the Mac to OpenClaw as a node.
+
+The gateway binds all host ports to `127.0.0.1`. Do not change them to a public
 interface just to enable remote access; use Tailscale Serve and restrict
 tailnet access instead.
 
 Do not commit API keys, tokens, credentials, runtime data, or Docker volume
-exports. The real Crawl4AI `.env` is ignored; only the empty `.env.example`
-belongs in Git. Public configuration files describe how to generate
+exports. The real `.env` files are ignored; only the empty `.env.example`
+files belong in Git. Public configuration files describe how to generate
 credentials rather than storing their values.

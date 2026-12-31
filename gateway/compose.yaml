@@ -1,0 +1,80 @@
+name: gateway
+
+services:
+  # Outbound: public websites only.
+  squid:
+    # Canonical's maintained stable channel. The image's `latest` tag is an old
+    # release that is no longer updated.
+    image: ubuntu/squid:7.2-26.04_stable
+    container_name: gateway-squid
+    restart: unless-stopped
+
+    # Squid itself, without the image's service manager, so that the container
+    # can be read-only. It runs as the image's own unprivileged user.
+    entrypoint: ["/usr/sbin/squid-gnutls", "-N", "-f", "/etc/squid/squid.conf"]
+    command: []
+
+    volumes:
+      - ./squid.conf:/etc/squid/squid.conf:ro
+
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 64
+
+    networks:
+      - local-ai-network
+      - outside
+
+  # Inbound: the web pages, and LM Studio for the containers.
+  nginx:
+    image: nginxinc/nginx-unprivileged:alpine
+    container_name: gateway-nginx
+    restart: unless-stopped
+
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:8888:8888"
+      - "127.0.0.1:11235:11235"
+      - "127.0.0.1:18790:18790"
+      - "127.0.0.1:9120:9120"
+      - "127.0.0.1:8642:8642"
+
+    # The real Mac address, for this container only.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 64
+
+    networks:
+      local-ai-network:
+        # Containers that ask for the Mac get this gate, which knows only 1234.
+        aliases:
+          - host.docker.internal
+      outside:
+
+networks:
+  # No route out. Isolated mode also removes the address of the Docker host.
+  local-ai-network:
+    name: local-ai-network
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  outside:
+    name: gateway-outside
