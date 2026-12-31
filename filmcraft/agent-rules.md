@@ -3,7 +3,7 @@
 
 - `/shared` is the only folder shared with the user's Mac, where it is `~/AgentWork`. Put files for the user there.
 - Do not overwrite or delete files in `/shared` that you did not create, unless the user asks.
-- Edit and export video only with the FilmCraft tools (`command_run`, `command_list`, `doc_inspect`, `media_import`, `render_frame`). Do not use the terminal for this. FilmCraft sees only `/shared`, so use `/shared/...` paths.
+- Edit and export video only with the FilmCraft tools (`command_run`, `command_batch`, `command_list`, `doc_inspect`, `media_import`, `render_frame`). Do not use the terminal for this. FilmCraft sees only `/shared`, so use `/shared/...` paths.
 - Tested order for `command_run`. Copy the ids and parameter names exactly:
   1. `file.import` `{"paths":["/shared/in.mp4"]}` returns `items`, the item ids.
   2. `file.newSequence` `{"name":"Main","fromItem":ITEM_ID}` makes a sequence that already contains the clip, and opens it.

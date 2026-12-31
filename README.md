@@ -19,7 +19,8 @@ Every port is different and is open only on this Mac (`127.0.0.1`).
 | [FilmCraft](filmcraft/README.md) (optional) | none | `http://filmcraft:8000/sse` |
 | Hermes API (off by default) | `http://localhost:8642` | `http://hermes:8642` |
 
-Port `1234` belongs to LM Studio. The [gateway](gateway/README.md) publishes all of
+Port `1234` belongs to LM Studio and `8178` to the optional
+[speech server](#speech-to-text-on-the-mac-optional), both on the Mac. The [gateway](gateway/README.md) publishes all of
 these ports, so it must be running.
 
 Open WebUI, OpenClaw, Hermes, and SearXNG store persistent runtime data in Docker named
@@ -32,7 +33,8 @@ save any required extraction results in the calling client.
 This Mac                     Docker
 ─────────                    ──────────────────────────────────────────
 browser ─────────────────→  gateway-nginx ─→ Open WebUI, SearXNG,
-LM Studio :1234 ←─────────  gateway-nginx ←─ Crawl4AI, OpenClaw, Hermes
+LM Studio :1234,
+whisper :8178   ←─────────  gateway-nginx ←─ Crawl4AI, OpenClaw, Hermes
                                                   │ (local-ai-network,
 public websites ←─────────  gateway-squid ←───────┘  no way out)
 ```
@@ -104,6 +106,7 @@ must not pick for them. "Current" is what this Mac uses; offer it as the default
 | --- | --- | --- |
 | Which services? | Open WebUI, OpenClaw, Hermes, SearXNG, Crawl4AI | all |
 | Which LM Studio model? | any model LM Studio has | `qwen/qwen4-35b-a3b` |
+| Speech to text? | [whisper.cpp on the Mac](#speech-to-text-on-the-mac-optional), or no | none |
 | OpenClaw memory search? | an LM Studio embedding model, or skip | `text-embedding-nomic-embed-text-v1.5` |
 | Open from a phone? | Tailscale, chosen per service, or only this Mac | Tailscale for all but Crawl4AI |
 | Share one Mac folder with the agents? | [`~/AgentWork`](#shared-folder), another folder, or none | `~/AgentWork` |
@@ -171,6 +174,56 @@ Docker containers connect using:
 ```text
 http://host.docker.internal:1234/v1
 ```
+
+## Speech to text on the Mac (Optional)
+
+LM Studio cannot transcribe audio files, so
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) does it, on the Mac's GPU. The
+agents reach it like LM Studio, through the [gateway](gateway/README.md), at
+`http://host.docker.internal:8178/v1/audio/transcriptions`. An agent must ask the owner
+before installing it or downloading the model (3.1 GB, needs about 4 GB of memory while
+it runs).
+
+```bash
+brew install whisper-cpp
+mkdir -p ~/.local/share/whisper
+curl -fL -o ~/.local/share/whisper/ggml-large-v3.bin \
+  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin
+echo "ad82bf6a9043ceed055076d0fd39f5f186ff8062  $HOME/.local/share/whisper/ggml-large-v3.bin" | shasum -c
+```
+
+This starts it now and at every login:
+
+```bash
+python3 - <<'PY'
+import os, plistlib
+h = os.path.expanduser('~')
+plistlib.dump({
+    'Label': 'local.whisper-server',
+    'ProgramArguments': ['/opt/homebrew/bin/whisper-server', '--host', '127.0.0.1', '--port', '8178',
+                         '--inference-path', '/v1/audio/transcriptions', '--language', 'ko', '--beam-size', '5',
+                         '--threads', '8', '--model', h + '/.local/share/whisper/ggml-large-v3.bin'],
+    'RunAtLoad': True, 'KeepAlive': {'SuccessfulExit': False}, 'ThrottleInterval': 30,
+    'ProcessType': 'Interactive', 'StandardOutPath': '/dev/null',
+    'StandardErrorPath': h + '/Library/Logs/whisper-server.log',
+}, open(h + '/Library/LaunchAgents/local.whisper-server.plist', 'wb'))
+PY
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.whisper-server.plist
+```
+
+Check it with a 16 kHz WAV file:
+
+```bash
+curl http://127.0.0.1:8178/v1/audio/transcriptions -F file=@test.wav -F language=ko -F response_format=verbose_json
+```
+
+It has no key, so it listens only on the Mac itself; do not open it with Tailscale. Every
+container on `local-ai-network` can use it. To stop it for good, run
+`launchctl bootout gui/$(id -u)/local.whisper-server` and delete the `.plist` file.
+
+Tested on 2026-12-31 with synthetic Korean voices: 20 seconds of speech took about 2
+seconds in one request. A clear voice came out right except for how numbers are written;
+a less clear one had wrong words. Sending a list of names and terms as `prompt` helped.
 
 ## LM Studio Token Usage Monitoring
 
@@ -366,7 +419,7 @@ To rebuild from backups:
    to `filmcraft/.env`, and start [FilmCraft](filmcraft/README.md#start).
 5. Restore OpenClaw and Hermes. Skip their setup steps and onboarding. If the
    [shared folder](#shared-folder) was in use, turn it on again.
-6. (Optional) Set up [Tailscale](#remote-access-with-tailscale) again.
+6. (Optional) Set up [speech to text](#speech-to-text-on-the-mac-optional) and [Tailscale](#remote-access-with-tailscale) again.
 
 If Crawl4AI already had another token, page reading fails with `401`. Then set the
 new token in both agents, see "Page reading with Crawl4AI" in their guides.
@@ -376,7 +429,8 @@ new token in both agents, see "Page reading with Crawl4AI" in their guides.
 - A fresh clone has no backups. Copy both `backups/` folders over from the old Mac.
 - `git clean -fdx` or deleting the repository deletes them too. Keep a second,
   private copy on another disk.
-- Not included: LM Studio models and its API key setting, Tailscale, and
+- Not included: LM Studio models and its API key setting, Tailscale,
+  [speech to text](#speech-to-text-on-the-mac-optional), and
   [Open WebUI](open-webui/README.md#update), which has its own backup.
 - A restore goes back to the time of the backup. Use the same or a newer version.
 - Do not run the old and the restored copy side by side for normal use.
