@@ -1,7 +1,8 @@
 # OpenClaw
 
 A blank OpenClaw from the official image. No model, channel, or tool is set up,
-and no Mac folder is shared with it.
+and no Mac folder is shared with it unless the owner turns on the
+[shared folder](../README.md#shared-folder).
 
 ## Start
 
@@ -176,6 +177,7 @@ docker compose exec -T openclaw sh -c 'cat /tmp/bk/*.tar.gz && rm -r /tmp/bk' > 
 tar tzf "$B/openclaw-backup.tar.gz" > /dev/null
 cp .env "$B/openclaw.env"
 cp ../crawl4ai/.env "$B/crawl4ai.env"
+if [ -f ../filmcraft/.env ]; then cp ../filmcraft/.env "$B/filmcraft.env"; fi
 ls -l "$B"
 )
 ```
@@ -246,7 +248,8 @@ docker compose pull && docker compose up -d
 
 ## Sandbox
 
-OpenClaw cannot see Mac files, has no root rights, and can write only to its two
+OpenClaw cannot see Mac files except the optional
+[shared folder](../README.md#shared-folder), has no root rights, and can write only to its two
 volumes and `/tmp`. It has 3 GiB of memory. Through the
 [gateway](../gateway/README.md) it reaches public websites and LM Studio, but not
 the rest of the Mac or the home network. It can still reach the containers in

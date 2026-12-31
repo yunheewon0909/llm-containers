@@ -16,6 +16,7 @@ Every port is different and is open only on this Mac (`127.0.0.1`).
 | [Crawl4AI](crawl4ai/README.md) | `http://localhost:11235` | `http://crawl4ai:11235` |
 | [OpenClaw](openclaw/README.md) | `http://localhost:18790` | `http://openclaw:18789` |
 | [Hermes](hermes/README.md) web page | `http://localhost:9120` | `http://hermes:9120` |
+| [FilmCraft](filmcraft/README.md) (optional) | none | `http://filmcraft:8000/sse` |
 | Hermes API (off by default) | `http://localhost:8642` | `http://hermes:8642` |
 
 Port `1234` belongs to LM Studio. The [gateway](gateway/README.md) publishes all of
@@ -105,14 +106,16 @@ must not pick for them. "Current" is what this Mac uses; offer it as the default
 | Which LM Studio model? | any model LM Studio has | `qwen/qwen4-35b-a3b` |
 | OpenClaw memory search? | an LM Studio embedding model, or skip | `text-embedding-nomic-embed-text-v1.5` |
 | Open from a phone? | Tailscale, chosen per service, or only this Mac | Tailscale for all but Crawl4AI |
+| Share one Mac folder with the agents? | [`~/AgentWork`](#shared-folder), another folder, or none | `~/AgentWork` |
+| Should the agents edit video? | [FilmCraft](filmcraft/README.md) (needs the shared folder), or no | FilmCraft for both |
 | How to sign in to Hermes? | password, or Nous Portal (recommended by Hermes) | password |
 
 Default, not a question: OpenClaw and Hermes search with this repository's SearXNG
 and read pages with its Crawl4AI. An agent sets both up for each agent, and uses
 something else only if the owner asks for it.
 
-Not a choice: the gateway, the trusted proxy address, `127.0.0.1` ports, and no
-shared Mac folders. They are the sandbox.
+Not a choice: the gateway, the trusted proxy address, `127.0.0.1` ports, and no Mac
+folder other than the one shared folder. They are the sandbox.
 
 ### Order for an agent
 
@@ -137,6 +140,7 @@ not choose:
    Studio key and a new password, then restart.
 5. The Tailscale entries in [Remote Access](#remote-access-with-tailscale).
 6. The owner opens OpenClaw on each device and approves the pairing request.
+7. (Optional) The [shared folder](#shared-folder), then [FilmCraft](filmcraft/README.md).
 
 An agent must not type, print, or commit the owner's keys and passwords. Errors met
 during the first installation, with their fixes, are listed in the "Problems and
@@ -302,6 +306,40 @@ an older image may not work. [Back up](open-webui/README.md#update) the
 `open-webui-data` volume first. On 2026-12-30, Open WebUI went from 0.14.2 to
 0.14.3 and kept all conversations and files.
 
+## Shared folder
+
+(Optional) One Mac folder, `~/AgentWork`, that OpenClaw, Hermes, and FilmCraft see as
+`/shared`. It is off until turned on for each agent:
+
+```bash
+mkdir -p ~/AgentWork
+for a in openclaw hermes; do
+  grep -qs '^COMPOSE_FILE=' $a/.env || (umask 077; echo 'COMPOSE_FILE=compose.yaml:compose.shared.yaml' >> $a/.env)
+  (cd $a && docker compose up -d)
+done
+```
+
+For another folder, also put `SHARED_DIR=/full/path` in the `.env` of `openclaw`,
+`hermes`, and `filmcraft`. Never use the home folder, `Documents`, or this repository.
+
+Only these three containers get it. SearXNG, Crawl4AI, Open WebUI, and the gateway do
+not need files from the Mac, and each extra container is one more way in. Open WebUI
+would not read a mounted folder anyway; use
+[its upload and folder sync](open-webui/README.md#use-files-from-the-shared-folder).
+
+The rest of the Mac stays out of reach, but the folder itself is a door:
+
+- **Agents can read, change, and delete everything in it, and can send it to the
+  internet.** Put in copies, never originals, keys, or private documents.
+- **Do not run programs or scripts from it.** macOS does not warn, because files made
+  by a container carry no download mark.
+- **Watch for links.** A container can leave a link that points to a Mac file. The
+  container cannot open it, but a program on the Mac would.
+- A file from one agent can carry hidden instructions to the other.
+- It is not part of the agents' backups.
+
+To turn it off, remove the `COMPOSE_FILE` line and run `docker compose up -d` again.
+
 ## Back up and restore the agents
 
 Each agent's backup is one file with its settings, keys, memory, rules, and chats,
@@ -324,7 +362,10 @@ To rebuild from backups:
    ```
 
 4. Start SearXNG and Crawl4AI as in [Initial Setup](#initial-setup).
-5. Restore OpenClaw and Hermes. Skip their setup steps and onboarding.
+   If the backup has a `filmcraft.env`, also run `mkdir -p ~/AgentWork`, copy that file
+   to `filmcraft/.env`, and start [FilmCraft](filmcraft/README.md#start).
+5. Restore OpenClaw and Hermes. Skip their setup steps and onboarding. If the
+   [shared folder](#shared-folder) was in use, turn it on again.
 6. (Optional) Set up [Tailscale](#remote-access-with-tailscale) again.
 
 If Crawl4AI already had another token, page reading fails with `401`. Then set the

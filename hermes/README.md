@@ -1,7 +1,8 @@
 # Hermes Agent
 
 The official Hermes image with a virtual desktop (`latest-desktop`: TigerVNC,
-Xfce, Chromium). No Mac folder is shared with it, and it runs with reduced
+Xfce, Chromium). No Mac folder is shared with it unless the owner turns
+on the [shared folder](../README.md#shared-folder), and it runs with reduced
 rights, 4 GiB of memory, and 2 CPUs.
 
 An earlier test with a custom desktop image is summarized in
@@ -209,6 +210,7 @@ docker compose exec -T hermes hermes backup -o /tmp/hermes-backup.zip
 docker compose exec -T hermes sh -c 'cat /tmp/hermes-backup.zip && rm /tmp/hermes-backup.zip' > "$B/hermes-backup.zip"
 unzip -tq "$B/hermes-backup.zip"
 cp ../crawl4ai/.env "$B/crawl4ai.env"
+if [ -f ../filmcraft/.env ]; then cp ../filmcraft/.env "$B/filmcraft.env"; fi
 ls -l "$B"
 )
 ```

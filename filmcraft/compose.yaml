@@ -1,0 +1,63 @@
+name: filmcraft
+
+services:
+  filmcraft:
+    build: .
+    image: local/filmcraft:latest
+    container_name: filmcraft
+    restart: unless-stopped
+    init: true
+
+    # SSE, because it keeps one FilmCraft per connection. With Streamable HTTP,
+    # clients of the 2026-07-28 protocol get a new, empty one for every call.
+    command:
+      - --stdio
+      - filmcraft-cli mcp
+      - --outputTransport
+      - sse
+      - --port
+      - "8000"
+      # The default log would keep the content of every call.
+      - --logLevel
+      - none
+      - --healthEndpoint
+      - /healthz
+
+    environment:
+      SUPERGATEWAY_API_KEY: ${FILMCRAFT_API_KEY:?Create .env first, see README.md}
+      HOME: /tmp
+      TZ: Asia/Seoul
+
+    # The only folder it can see.
+    volumes:
+      - type: bind
+        source: ${SHARED_DIR:-${HOME}/AgentWork}
+        target: /shared
+        bind:
+          create_host_path: false
+
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 6g
+    pids_limit: 512
+
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+    # No port on the Mac and no way to the internet.
+    networks:
+      - local-ai-network
+
+networks:
+  local-ai-network:
+    external: true

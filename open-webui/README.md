@@ -91,6 +91,19 @@ docker exec open-webui curl -s \
   "http://searxng:8080/search?q=test&format=json"
 ```
 
+## Use files from the shared folder
+
+Do not mount the [shared folder](../README.md#shared-folder) here. Open WebUI reads only
+files that are uploaded to it, so a mount has no effect. Use the browser on the Mac:
+
+- One file: drop it from `~/AgentWork` into the chat.
+- A whole folder: create a new knowledge base in **Workspace > Knowledge**, then choose
+  **+ > Sync directory** and pick the folder. Sync again after files change.
+
+Sync makes the knowledge base match the folder and removes files that are not in it, so
+use a separate knowledge base for it. See the
+[official guide](https://docs.openwebui.com/features/knowledge/knowledge-bases).
+
 ## Status
 
 ```bash
