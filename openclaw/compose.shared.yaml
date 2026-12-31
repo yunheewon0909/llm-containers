@@ -1,0 +1,9 @@
+# (Optional) Shares one Mac folder, see ../README.md#shared-folder.
+services:
+  openclaw:
+    volumes:
+      - type: bind
+        source: ${SHARED_DIR:-${HOME}/AgentWork}
+        target: /shared
+        bind:
+          create_host_path: false

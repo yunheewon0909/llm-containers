@@ -23,8 +23,8 @@ services:
       HTTPS_PROXY: http://squid:3128
       http_proxy: http://squid:3128
       https_proxy: http://squid:3128
-      NO_PROXY: localhost,127.0.0.1,::1,host.docker.internal,searxng,crawl4ai
-      no_proxy: localhost,127.0.0.1,::1,host.docker.internal,searxng,crawl4ai
+      NO_PROXY: localhost,127.0.0.1,::1,host.docker.internal,searxng,crawl4ai,filmcraft
+      no_proxy: localhost,127.0.0.1,::1,host.docker.internal,searxng,crawl4ai,filmcraft
 
     volumes:
       - openclaw-data:/home/node/.openclaw
