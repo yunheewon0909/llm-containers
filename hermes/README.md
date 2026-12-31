@@ -212,8 +212,16 @@ unzip -tq "$B/hermes-backup.zip"
 cp ../crawl4ai/.env "$B/crawl4ai.env"
 if [ -f ../filmcraft/.env ]; then cp ../filmcraft/.env "$B/filmcraft.env"; fi
 ls -l "$B"
+if [ -s backups/copy-to ]; then
+  C="$(cat backups/copy-to)"; D="$C/Hermes-backup-$(basename "$B")"
+  if [ -d "$C" ]; then cp -R "$B" "$D"; diff -r "$B" "$D"; echo "Copied to $D"
+  else echo "WARNING: $C not found, so there is no second copy. Is the disk connected?"; fi
+fi
 )
 ```
+
+(Optional) To also copy every backup to another disk, write that folder's full path into
+`backups/copy-to` once. Git ignores the file. Tell the owner if the `WARNING` appears.
 
 ### Restore
 
