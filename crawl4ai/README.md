@@ -56,7 +56,8 @@ in its token bar. Do not print the token in logs or commit it.
 ## Search then fetch
 
 SearXNG finds URLs; the caller selects URLs and sends them to Crawl4AI. Adding
-this service alone does not change Open WebUI or Hermes's existing fetch tool.
+this service alone does not connect it to Open WebUI, OpenClaw, or Hermes; their
+guides have the steps.
 
 ```bash
 curl --fail --silent --show-error --get http://127.0.0.1:8888/search \
