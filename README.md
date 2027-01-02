@@ -107,7 +107,7 @@ must not pick for them. "Current" is what this Mac uses; offer it as the default
 | Which services? | Open WebUI, OpenClaw, Hermes, SearXNG, Crawl4AI | all |
 | Which LM Studio model? | any model LM Studio has | `qwen/qwen4-35b-a3b` |
 | Speech to text? | [whisper.cpp on the Mac](#speech-to-text-on-the-mac-optional), or no | whisper.cpp with `large-v3` |
-| OpenClaw memory search? | an LM Studio embedding model, or skip | `text-embedding-nomic-embed-text-v1.5` |
+| [OpenClaw memory search](openclaw/README.md#memory-search-optional)? | an LM Studio embedding model, or skip | `text-embedding-nomic-embed-text-v2-moe` |
 | Open from a phone? | Tailscale, chosen per service, or only this Mac | Tailscale for all but Crawl4AI |
 | Share one Mac folder with the agents? | [`~/AgentWork`](#shared-folder), another folder, or none | `~/AgentWork` |
 | Should the agents edit video? | [FilmCraft](filmcraft/README.md) (needs the shared folder), or no | FilmCraft for both |

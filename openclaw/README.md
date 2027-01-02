@@ -95,6 +95,41 @@ oc config set tools.web.fetch.useTrustedEnvProxy true --strict-json
 When switching from A to B, also run `oc mcp unset crawl4ai` and remove the
 "Reading web pages" part from `~/.openclaw/workspace/AGENTS.md` in the container.
 
+### Memory search (Optional)
+
+Finds notes by meaning. Ask the owner which LM Studio embedding model to use, or to
+skip this. The model must be downloaded in LM Studio. Current choice:
+`text-embedding-nomic-embed-text-v2-moe`, which Open WebUI uses too. In a small test
+with six Korean questions it put the right note in the top three every time; v1.5
+never did.
+
+Choose it in the setup, or set it here. It needs both prefixes, with the space at the
+end, see the [official settings](https://docs.openclaw.ai/reference/memory-config):
+
+```bash
+oc() { docker compose exec -T openclaw node dist/index.js "$@"; }
+oc config set memory.search.provider lmstudio
+oc config set memory.search.model text-embedding-nomic-embed-text-v2-moe
+oc config set memory.search.inputFormat '{"query":"search_query: ","document":"search_document: "}' --strict-json
+oc config set memory.search.query.minScore 0.18 --strict-json
+```
+
+`minScore` is the lowest score that counts as a match. With this model and the default
+`0.35`, five of the six questions found nothing. Right notes scored 0.22 to 0.35 and
+unrelated ones up to 0.13. Raise it if unrelated notes appear, lower it if notes are
+missed.
+
+After any change of the model or the prefixes, rebuild the index. OpenClaw must be
+stopped for it:
+
+```bash
+docker compose stop
+docker compose run --rm -T openclaw node dist/index.js memory index --force --agent main
+docker compose up -d
+```
+
+Check: `docker compose exec openclaw node dist/index.js memory search --agent main "<a stored fact>"`
+
 ### Restart
 
 Required after the setup and after any part above. It loads the saved keys.
