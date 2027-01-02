@@ -16,7 +16,12 @@ services:
       RAG_EMBEDDING_QUERY_PREFIX: "search_query: "
       # Tools and Functions run Python inside this container, and a chat model
       # can write them. Off, so a tricked model cannot run code here.
-      ENABLE_PLUGINS: "false"
+      # ENABLE_PLUGINS is the main switch and must be on for external tool
+      # servers, such as Crawl4AI. Those run in their own container.
+      ENABLE_PLUGINS: "true"
+      ENABLE_TOOLS: "false"
+      ENABLE_FUNCTIONS: "false"
+      ENABLE_TOOL_SERVERS: "true"
       ENABLE_PIP_INSTALL_FRONTMATTER_REQUIREMENTS: "false"
       # Only these addresses may use the API from a browser. Put the Tailscale
       # address in .env, see .env.example.

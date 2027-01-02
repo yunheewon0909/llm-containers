@@ -106,11 +106,12 @@ must not pick for them. "Current" is what this Mac uses; offer it as the default
 | --- | --- | --- |
 | Which services? | Open WebUI, OpenClaw, Hermes, SearXNG, Crawl4AI | all |
 | Which LM Studio model? | any model LM Studio has | `qwen/qwen4-35b-a3b` |
-| Speech to text? | [whisper.cpp on the Mac](#speech-to-text-on-the-mac-optional), or no | none |
+| Speech to text? | [whisper.cpp on the Mac](#speech-to-text-on-the-mac-optional), or no | whisper.cpp with `large-v3` |
 | OpenClaw memory search? | an LM Studio embedding model, or skip | `text-embedding-nomic-embed-text-v1.5` |
 | Open from a phone? | Tailscale, chosen per service, or only this Mac | Tailscale for all but Crawl4AI |
 | Share one Mac folder with the agents? | [`~/AgentWork`](#shared-folder), another folder, or none | `~/AgentWork` |
 | Should the agents edit video? | [FilmCraft](filmcraft/README.md) (needs the shared folder), or no | FilmCraft for both |
+| Page reading in Open WebUI? | [Crawl4AI](open-webui/README.md#page-reading-with-crawl4ai-optional), or only the built-in reader | Crawl4AI |
 | How to sign in to Hermes? | password, or Nous Portal (recommended by Hermes) | password |
 
 Default, not a question: OpenClaw and Hermes search with this repository's SearXNG
@@ -336,8 +337,10 @@ repository produced 47,119 Markdown characters. The default search engines
 were rate-limited or CAPTCHA-blocked during verification, so that successful
 test used `engines=github` per request without changing the default settings.
 
-Adding the service does not replace Open WebUI or Hermes's existing fetch
-tool. Client-specific tool integration remains a separate step. General web
+Adding the service does not connect it by itself. Each guide has the steps:
+[Open WebUI](open-webui/README.md#page-reading-with-crawl4ai-optional),
+[OpenClaw](openclaw/README.md#page-reading-with-crawl4ai), and
+[Hermes](hermes/README.md#page-reading-with-crawl4ai). General web
 searches still need a responsive general-purpose SearXNG engine. Crawl4AI
 has a 3 GiB memory limit and 1 GiB private shared memory.
 
@@ -355,7 +358,7 @@ After an update, check `docker logs <container>` for engines or services that
 failed to start or register.
 
 Open WebUI migrates its database to a new schema on startup, so going back to
-an older image may not work. [Back up](open-webui/README.md#update) the
+an older image may not work. [Back up](open-webui/README.md#back-up-and-restore) the
 `open-webui-data` volume first. On 2026-12-30, Open WebUI went from 0.14.2 to
 0.14.3 and kept all conversations and files.
 
@@ -431,7 +434,7 @@ new token in both agents, see "Page reading with Crawl4AI" in their guides.
   private copy on another disk.
 - Not included: LM Studio models and its API key setting, Tailscale,
   [speech to text](#speech-to-text-on-the-mac-optional), and
-  [Open WebUI](open-webui/README.md#update), which has its own backup.
+  [Open WebUI](open-webui/README.md#back-up-and-restore), which has its own backup.
 - A restore goes back to the time of the backup. Use the same or a newer version.
 - Do not run the old and the restored copy side by side for normal use.
 
